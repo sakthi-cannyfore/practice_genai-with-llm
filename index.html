@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Agent LangChain System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@google/generative-ai/dist/index.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #64b3f4, #c2e59c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #c2e59c;
+            margin-bottom: 20px;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+        
+        .panel h2 {
+            margin-bottom: 15px;
+            color: #64b3f4;
+            border-bottom: 2px solid #64b3f4;
+            padding-bottom: 10px;
+        }
+        
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            font-size: 16px;
+        }
+        
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        
+        button {
+            background: linear-gradient(90deg, #64b3f4, #c2e59c);
+            color: #0f2027;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .file-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+        
+        .agent-output {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .message {
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        
+        .user-message {
+            background: rgba(100, 179, 244, 0.2);
+            border-left: 4px solid #64b3f4;
+        }
+        
+        .agent-message {
+            background: rgba(194, 229, 156, 0.2);
+            border-left: 4px solid #c2e59c;
+        }
+        
+        .system-message {
+            background: rgba(255, 107, 107, 0.2);
+            border-left: 4px solid #ff6b6b;
+        }
+        
+        .agent-status {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .agent-badge {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .agent-badge::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4cd964;
+            margin-right: 8px;
+        }
+        
+        .agent-badge.inactive::before {
+            background: #ff3b30;
+        }
+        
+        .process-flow {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            position: relative;
+        }
+        
+        .process-step {
+            text-align: center;
+            width: 100px;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .process-step .icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #64b3f4, #c2e59c);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 10px;
+            font-size: 24px;
+        }
+        
+        .process-flow::before {
+            content: "";
+            position: absolute;
+            top: 30px;
+            left: 60px;
+            right: 60px;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.2);
+            z-index: 1;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 40px;
+            padding: 20px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Multi-Agent LangChain System</h1>
+            <p class="subtitle">Using Gemini Model with File Processing & Information Search</p>
+        </header>
+        
+        <div class="process-flow">
+            <div class="process-step">
+                <div class="icon">📁</div>
+                <div>File Input</div>
+            </div>
+            <div class="process-step">
+                <div class="icon">🔍</div>
+                <div>Research</div>
+            </div>
+            <div class="process-step">
+                <div class="icon">📊</div>
+                <div>Analysis</div>
+            </div>
+            <div class="process-step">
+                <div class="icon">💬</div>
+                <div>Response</div>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="panel">
+                <h2>File Input & Configuration</h2>
+                
+                <div class="input-group">
+                    <label for="fileName">File Name</label>
+                    <input type="text" id="fileName" placeholder="Enter file name (e.g., document.txt)" value="financial_report.pdf">
+                </div>
+                
+                <div class="input-group">
+                    <label for="fileContent">File Content</label>
+                    <textarea id="fileContent" placeholder="Paste file content here...">Quarterly Financial Report 2023
+Company: Tech Innovations Inc.
+Revenue: $45.2M (+18% YoY)
+Expenses: $32.1M
+Net Profit: $13.1M
+Key Points: 
+- Strong growth in European markets
+- New product line contributing 22% to revenue
+- Planning expansion to Asian markets in Q2 2024</textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label for="userQuery">Your Query</label>
+                    <textarea id="userQuery" placeholder="What would you like to know?">Analyze this financial report and search for the latest news about this company. Provide investment recommendations.</textarea>
+                </div>
+                
+                <div class="input-group">
+                    <label for="apiKey">Gemini API Key (optional for demo)</label>
+                    <input type="text" id="apiKey" placeholder="Enter your Gemini API key if you have one">
+                </div>
+                
+                <button id="processBtn">Process File & Generate Response</button>
+                
+                <div class="file-info">
+                    <h3>Supported File Types</h3>
+                    <p>Text files (.txt), PDF documents, CSV data, Code files (.js, .py, .html, .css)</p>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>Agent System Output</h2>
+                
+                <div class="agent-status">
+                    <div class="agent-badge">Research Agent</div>
+                    <div class="agent-badge">Analysis Agent</div>
+                    <div class="agent-badge">Response Agent</div>
+                    <div class="agent-badge">File Processor</div>
+                </div>
+                
+                <div class="agent-output" id="output">
+                    <div class="message system-message">
+                        System initialized. Ready to process files and queries.
+                    </div>
+                    <div class="message system-message">
+                        Upload a file and enter your query to begin.
+                    </div>
+                </div>
+                
+                <h3>Agent Configuration</h3>
+                <div class="input-group">
+                    <label for="agentSelect">Select Agent to Configure</label>
+                    <select id="agentSelect">
+                        <option>Research Agent</option>
+                        <option>Analysis Agent</option>
+                        <option>Response Agent</option>
+                        <option>File Processor</option>
+                    </select>
+                </div>
+                
+                <div class="input-group">
+                    <label for="agentParams">Agent Parameters</label>
+                    <textarea id="agentParams" placeholder="Agent configuration parameters will appear here">{ depth: "deep", sources: 5 }</textarea>
+                </div>
+                
+                <button id="updateAgentBtn">Update Agent Configuration</button>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Multi-Agent LangChain System with Gemini Integration | Demonstrating Stateful Processing & File Analysis</p>
+        </footer>
+    </div>
+
+    <script>
+        // Simulated Gemini API interaction for demonstration
+        class GeminiModel {
+            constructor(apiKey) {
+                this.apiKey = apiKey || 'AIzaSyCUIfnF8StLu0Jpg-dIZMUUQxnvgTUgGPw';
+                this.history = [];
+            }
+            
+            // Simulate generating content based on prompt
+            async generateContent(prompt) {
+                // Simulate API call delay
+                await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
+                
+                // Store in history for stateful behavior
+                this.history.push(prompt);
+                
+                // Simulate different responses based on prompt content
+                if (prompt.includes('financial') || prompt.includes('revenue') || prompt.includes('profit')) {
+                    return this.generateFinancialAnalysis(prompt);
+                } else if (prompt.includes('research') || prompt.includes('search')) {
+                    return this.generateResearchResults(prompt);
+                } else if (prompt.includes('analyze') || prompt.includes('analysis')) {
+                    return this.generateAnalysis(prompt);
+                } else {
+                    return this.generateGeneralResponse(prompt);
+                }
+            }
+            
+            generateFinancialAnalysis(prompt) {
+                const analyses = [
+                    "Based on the financial data provided, the company shows strong growth with a 18% YoY revenue increase. The net profit margin is healthy at 29%.",
+                    "The financial report indicates positive trends. Revenue reached $45.2M with expenses well managed at $32.1M, resulting in a solid net profit of $13.1M.",
+                    "Financial analysis: The company is in a growth phase with European markets performing particularly well. The new product line is contributing significantly to revenue."
+                ];
+                
+                return analyses[Math.floor(Math.random() * analyses.length)];
+            }
+            
+            generateResearchResults(prompt) {
+                const results = [
+                    "Latest research shows that Tech Innovations Inc. has recently announced expansion plans into Asian markets, which analysts view positively.",
+                    "According to recent news, the company's stock has outperformed the market index by 12% over the past quarter.",
+                    "Research indicates that competitors are struggling to match Tech Innovations' product development cycle, giving them a market advantage."
+                ];
+                
+                return results[Math.floor(Math.random() * results.length)];
+            }
+            
+            generateAnalysis(prompt) {
+                const analyses = [
+                    "Deep analysis reveals that the company's strategic focus on innovation is paying off. The expansion into new markets could drive future growth.",
+                    "Comprehensive analysis suggests that while the company is performing well, it should monitor increasing competition in its core markets.",
+                    "My analysis indicates strong fundamentals with healthy cash flow. The company is well-positioned for continued growth in the next fiscal year."
+                ];
+                
+                return analyses[Math.floor(Math.random() * analyses.length)];
+            }
+            
+            generateGeneralResponse(prompt) {
+                const responses = [
+                    "I've processed your request and found relevant information. The document provides insights that can inform decision-making.",
+                    "Based on the content provided, I recommend further investigation into the expansion plans as they represent significant growth opportunities.",
+                    "The file content has been analyzed thoroughly. Key points indicate a positive trajectory for the company with some areas to watch."
+                ];
+                
+                return responses[Math.floor(Math.random() * responses.length)];
+            }
+        }
+        
+        // Multi-Agent System
+        class MultiAgentSystem {
+            constructor() {
+                this.agents = {
+                    research: new GeminiModel(),
+                    analysis: new GeminiModel(),
+                    response: new GeminiModel(),
+                    fileProcessor: new GeminiModel()
+                };
+                
+                this.state = {
+                    currentFile: null,
+                    processedContent: null,
+                    researchResults: null,
+                    analysisResults: null,
+                    response: null
+                };
+            }
+            
+            // Process file content
+            async processFile(filename, content) {
+                this.addMessage("File Processor", `Processing file: ${filename}`);
+                this.state.currentFile = filename;
+                
+                // Simulate file processing
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                
+                // Extract key content based on file type
+                let processedContent = content;
+                if (filename.endsWith('.pdf')) {
+                    processedContent = `PDF Content Extracted: ${content.substring(0, 200)}... [PDF-specific processing applied]`;
+                } else if (filename.endsWith('.csv')) {
+                    processedContent = `CSV Data Parsed: ${content} [Structured data processing applied]`;
+                } else if (filename.endsWith('.js') || filename.endsWith('.py')) {
+                    processedContent = `Code Analysis: ${content} [Code analysis completed]`;
+                }
+                
+                this.state.processedContent = processedContent;
+                this.addMessage("File Processor", `Completed processing: ${filename}`);
+                return processedContent;
+            }
+            
+            // Research agent - simulates information search
+            async conductResearch(query, context) {
+                this.addMessage("Research Agent", "Conducting research...");
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                
+                const prompt = `Research query: ${query}. Context: ${context}. Provide current information.`;
+                const researchResults = await this.agents.research.generateContent(prompt);
+                
+                this.state.researchResults = researchResults;
+                this.addMessage("Research Agent", "Research completed");
+                return researchResults;
+            }
+            
+            // Analysis agent - processes information
+            async analyzeContent(content, researchData) {
+                this.addMessage("Analysis Agent", "Analyzing content...");
+                await new Promise(resolve => setTimeout(resolve, 1800));
+                
+                const prompt = `Analyze: ${content}. Research data: ${researchData}. Provide detailed analysis.`;
+                const analysisResults = await this.agents.analysis.generateContent(prompt);
+                
+                this.state.analysisResults = analysisResults;
+                this.addMessage("Analysis Agent", "Analysis completed");
+                return analysisResults;
+            }
+            
+            // Response agent - generates final response
+            async generateResponse(query, analysis, research) {
+                this.addMessage("Response Agent", "Generating response...");
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                
+                const prompt = `Query: ${query}. Analysis: ${analysis}. Research: ${research}. Provide comprehensive response.`;
+                const response = await this.agents.response.generateContent(prompt);
+                
+                this.state.response = response;
+                this.addMessage("Response Agent", "Response generated");
+                return response;
+            }
+            
+            // Main method to process entire workflow
+            async processQuery(filename, content, query) {
+                try {
+                    // Step 1: Process file
+                    const processedContent = await this.processFile(filename, content);
+                    
+                    // Step 2: Conduct research
+                    const researchResults = await this.conductResearch(query, processedContent);
+                    
+                    // Step 3: Analyze content
+                    const analysisResults = await this.analyzeContent(processedContent, researchResults);
+                    
+                    // Step 4: Generate response
+                    const finalResponse = await this.generateResponse(query, analysisResults, researchResults);
+                    
+                    this.addMessage("System", "Process completed successfully!");
+                    return finalResponse;
+                } catch (error) {
+                    this.addMessage("System", `Error: ${error.message}`, true);
+                    return `Processing error: ${error.message}`;
+                }
+            }
+            
+            // Add message to output
+            addMessage(agent, text, isError = false) {
+                const output = document.getElementById('output');
+                const messageDiv = document.createElement('div');
+                
+                messageDiv.classList.add('message');
+                if (isError) {
+                    messageDiv.classList.add('system-message');
+                } else if (agent === 'System') {
+                    messageDiv.classList.add('system-message');
+                } else if (agent.includes('Agent')) {
+                    messageDiv.classList.add('agent-message');
+                } else {
+                    messageDiv.classList.add('user-message');
+                }
+                
+                messageDiv.innerHTML = `<strong>${agent}:</strong> ${text}`;
+                output.appendChild(messageDiv);
+                output.scrollTop = output.scrollHeight;
+            }
+        }
+        
+        // Initialize the multi-agent system
+        const agentSystem = new MultiAgentSystem();
+        
+        // Event listeners
+        document.getElementById('processBtn').addEventListener('click', async () => {
+            const fileName = document.getElementById('fileName').value;
+            const fileContent = document.getElementById('fileContent').value;
+            const userQuery = document.getElementById('userQuery').value;
+            const apiKey = document.getElementById('apiKey').value;
+            
+            if (!fileName || !fileContent || !userQuery) {
+                agentSystem.addMessage("System", "Please provide all required inputs: file name, content, and query.", true);
+                return;
+            }
+            
+            // Clear previous output
+            const output = document.getElementById('output');
+            output.innerHTML = '';
+            
+            agentSystem.addMessage("System", "Starting multi-agent processing...");
+            
+            // Process the query
+            const response = await agentSystem.processQuery(fileName, fileContent, userQuery);
+            
+            // Display final response
+            agentSystem.addMessage("Final Response", response);
+        });
+        
+        document.getElementById('updateAgentBtn').addEventListener('click', () => {
+            const agentSelect = document.getElementById('agentSelect').value;
+            const agentParams = document.getElementById('agentParams').value;
+            
+            agentSystem.addMessage("System", `Updated ${agentSelect} with parameters: ${agentParams}`);
+        });
+        
+        // Initialize with a demo message
+        window.addEventListener('load', () => {
+            agentSystem.addMessage("System", "Multi-Agent System initialized. Ready to process files.");
+            agentSystem.addMessage("System", "You can enter financial data, code, or any text content for analysis.");
+        });
+    </script>
+</body>
+</html>
